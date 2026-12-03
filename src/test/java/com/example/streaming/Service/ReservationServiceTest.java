@@ -280,6 +280,11 @@ class ReservationServiceTest {
         assertThat(response.userId()).isEqualTo(1L);
         assertThat(response.seatId()).isEqualTo(100L);
         assertThat(response.status()).isEqualTo(ReservationStatus.RESERVED);
+        assertThat(response.eventId()).isEqualTo(1L);
+        assertThat(response.eventTitle()).isEqualTo("콘서트");
+        assertThat(response.eventStartTime()).isEqualTo(event.getStartTime());
+        assertThat(response.seatGrade()).isEqualTo(SeatGrade.FREE);
+        assertThat(response.seatPrice()).isZero();
 
         ArgumentCaptor<ReservationEntity> captor = ArgumentCaptor.forClass(ReservationEntity.class);
         verify(reservationRepository).saveAndFlush(captor.capture());

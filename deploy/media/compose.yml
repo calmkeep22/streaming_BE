@@ -10,6 +10,7 @@ services:
       - /tmp:size=16m,mode=1777
     environment:
       MTX_WEBRTCADDITIONALHOSTS: ${MEDIA_PUBLIC_IP:?Set MEDIA_PUBLIC_IP}
+      MTX_WEBRTCALLOWORIGINS: ${MEDIA_ALLOWED_ORIGINS:-*}
       MTX_AUTHHTTPADDRESS: ${MEDIA_AUTH_URL:?Set private backend media authentication URL}
       MTX_AUTHHTTPFINGERPRINT: ${MEDIA_AUTH_FINGERPRINT:?Set backend callback certificate SHA-256 fingerprint}
       # Ignored by authMethod=http; retain the previous credentials for configuration rollback.

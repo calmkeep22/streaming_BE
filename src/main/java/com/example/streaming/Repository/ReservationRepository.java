@@ -13,6 +13,7 @@ import java.util.Optional;
 public interface ReservationRepository
         extends JpaRepository<ReservationEntity, Long> {
 
+    @EntityGraph(attributePaths = {"seat.event"})
     List<ReservationEntity> findAllByUser_Id(Long userId);
 
     @EntityGraph(attributePaths = {"seat.event"})
