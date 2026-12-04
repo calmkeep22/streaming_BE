@@ -25,11 +25,12 @@ services:
       MTX_AUTHINTERNALUSERS_2_PERMISSIONS_0_ACTION: api
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro,Z
-    # Open external media traffic after TLS and admission authorization are ready.
+    # HTTP/API/publishing stay loopback-only. WebRTC media must be reachable after
+    # the OCI media-only NSG admits UDP 8189; DTLS-SRTP protects the media packets.
     ports:
       - 127.0.0.1:1935:1935
       - 127.0.0.1:8889:8889
-      - 127.0.0.1:8189:8189/udp
+      - 0.0.0.0:8189:8189/udp
       - 127.0.0.1:9997:9997
     logging:
       driver: json-file
