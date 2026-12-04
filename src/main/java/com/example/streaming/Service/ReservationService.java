@@ -278,11 +278,6 @@ public class ReservationService {
     }
 
     private ReservationResponse toResponse(ReservationEntity reservation) {
-        return new ReservationResponse(
-                reservation.getId(),
-                reservation.getUser().getId(),
-                reservation.getSeat().getId(),
-                reservation.getStatus()
-        );
+        return ReservationResponse.from(reservation);
     }
 }
