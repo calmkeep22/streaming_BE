@@ -317,6 +317,18 @@ function HomePage({ events, featured, loggedIn, onOpen, onLogin }: {
   onOpen: (event: EventSummary) => void;
   onLogin: () => void;
 }) {
+  const handleHeroAction = () => {
+    if (!loggedIn) {
+      onLogin();
+      return;
+    }
+    if (featured) {
+      void onOpen(featured);
+      return;
+    }
+    document.getElementById("upcoming-events")?.scrollIntoView({ behavior: "smooth" });
+  };
+
   return (
     <main>
       <section className="hero">
@@ -324,7 +336,7 @@ function HomePage({ events, featured, loggedIn, onOpen, onLogin }: {
           <p className="eyebrow">LIVE CONCERT</p>
           <h1>공연을 보는<br />새로운 자리</h1>
           <p>좌석을 고르고, 결제하고, 바로 입장하세요.<br />좋아하는 공연을 어디서든 실시간으로 만날 수 있어요.</p>
-          <button className="primary-action" onClick={() => featured ? onOpen(featured) : onLogin()}>
+          <button className="primary-action" onClick={handleHeroAction}>
             {loggedIn ? "공연 둘러보기" : "로그인하고 시작하기"}
           </button>
         </div>
@@ -335,7 +347,7 @@ function HomePage({ events, featured, loggedIn, onOpen, onLogin }: {
         </button>
       </section>
 
-      <section className="event-section">
+      <section className="event-section" id="upcoming-events">
         <div className="section-heading"><div><p className="eyebrow">UPCOMING</p><h2>다가오는 무대</h2></div><span>{events.length}개의 공연</span></div>
         {!loggedIn && <EmptyState title="로그인이 필요해요" description="로그인하면 현재 예매 가능한 공연과 좌석을 확인할 수 있습니다." action="로그인" onAction={onLogin} />}
         {loggedIn && events.length === 0 && <EmptyState title="예정된 공연이 없습니다" description="새 공연이 등록되면 이곳에서 바로 확인할 수 있어요." />}
