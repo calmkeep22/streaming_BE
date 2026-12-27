@@ -82,6 +82,39 @@ class ReservationServiceTest {
         ReflectionTestUtils.setField(user, "id", 1L);
     }
 
+    // ---------- releaseSeat ----------
+
+    @Test
+    @DisplayName("선점을 해제하면 본인 선점만 지우도록 사용자 id와 함께 요청한다")
+    void release_success() {
+        given(seatRepository.findById(100L)).willReturn(Optional.of(seat));
+
+        reservationService.releaseSeat(1L, 100L, 1L);
+
+        verify(redisSeatHoldService).release(100L, 1L);
+    }
+
+    @Test
+    @DisplayName("결제 승인 중인 좌석은 선점을 해제하지 않는다")
+    void release_paymentInProgress() {
+        given(seatRepository.findById(100L)).willReturn(Optional.of(seat));
+        given(paymentService.isPaymentInProgress(100L, 1L)).willReturn(true);
+
+        assertThatThrownBy(() -> reservationService.releaseSeat(1L, 100L, 1L))
+                .isInstanceOf(SeatUnavailableException.class);
+        verifyNoInteractions(redisSeatHoldService);
+    }
+
+    @Test
+    @DisplayName("다른 이벤트의 좌석이면 선점을 해제하지 않는다")
+    void release_seatOfAnotherEvent() {
+        given(seatRepository.findById(100L)).willReturn(Optional.of(seat));
+
+        assertThatThrownBy(() -> reservationService.releaseSeat(2L, 100L, 1L))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(redisSeatHoldService);
+    }
+
     // ---------- holdSeat ----------
 
     @Test

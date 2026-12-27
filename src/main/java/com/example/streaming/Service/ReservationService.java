@@ -137,6 +137,21 @@ public class ReservationService {
     }
 
     /**
+     * 선점 해제. 결제를 포기한 좌석을 TTL까지 기다리지 않고 바로 푼다.
+     * 결제사 승인 중에 풀면 돈은 빠졌는데 좌석을 뺏겨 환불해야 하므로 막는다.
+     * 확인과 해제 사이에 승인이 시작돼도 PaymentService가 선점을 다시 확인하고 환불한다.
+     */
+    public void releaseSeat(Long eventId, Long seatId, Long userId) {
+        transactionTemplate.executeWithoutResult(status -> {
+            validateEvent(findSeat(seatId), eventId);
+            if (paymentService.isPaymentInProgress(seatId, userId)) {
+                throw new SeatUnavailableException("결제가 진행 중이라 선점을 해제할 수 없습니다.");
+            }
+        });
+        redisSeatHoldService.release(seatId, userId);
+    }
+
+    /**
      * 무료 좌석 예약 확정. 유료 좌석은 PaymentService의 결제 성공 경로에서만 확정한다.
      * Redis에서 본인 선점을 확인한 뒤 MySQL에 RESERVED 예약을 만들고, 커밋이 성공하면 Redis 선점을 지운다.
      */

@@ -61,6 +61,8 @@ export const api = {
   seats: (eventId: number, token: string) => request<Seat[]>(`/events/${eventId}/seats`, token),
   hold: (eventId: number, seatId: number, token: string) =>
     request<Hold>(`/events/${eventId}/seats/${seatId}/holds`, token, post()),
+  releaseHold: (eventId: number, seatId: number, token: string) =>
+    request<void>(`/events/${eventId}/seats/${seatId}/holds`, token, { method: "DELETE" }),
   reserveFree: (eventId: number, seatId: number, token: string) =>
     request<Reservation>(`/events/${eventId}/seats/${seatId}/free-reservations`, token, post()),
   preparePayment: (eventId: number, seatId: number, token: string) =>
