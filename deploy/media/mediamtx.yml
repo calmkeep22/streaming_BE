@@ -1,0 +1,17 @@
+logLevel: info
+api: true
+apiAddress: :9997
+authMethod: http
+authHTTPExclude: []
+authInternalUsers: []
+rtsp: false
+srt: false
+moq: false
+rtmp: true
+rtmpAddress: :1935
+hls: false
+webrtc: true
+webrtcAddress: :8889
+webrtcLocalUDPAddress: :8189
+paths:
+  "~^events/[1-9][0-9]*$":
