@@ -5,6 +5,7 @@ import com.example.streaming.Exception.ForbiddenException;
 import com.example.streaming.Exception.RedisUnavailableException;
 import com.example.streaming.Exception.EventNotFoundException;
 import com.example.streaming.Exception.PaymentNotFoundException;
+import com.example.streaming.Exception.PaymentReviewConflictException;
 import com.example.streaming.Exception.AdmissionDeniedException;
 import com.example.streaming.Exception.MediaAuthenticationException;
 import org.springframework.http.CacheControl;
@@ -40,6 +41,11 @@ public class ReservationExceptionHandler {
     @ExceptionHandler(PaymentNotFoundException.class)
     public ResponseEntity<Map<String, String>> handlePaymentNotFound(PaymentNotFoundException e) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+    }
+
+    @ExceptionHandler(PaymentReviewConflictException.class)
+    public ResponseEntity<Map<String, String>> handlePaymentReviewConflict(PaymentReviewConflictException e) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", e.getMessage()));
     }
 
     @ExceptionHandler(EventNotFoundException.class)

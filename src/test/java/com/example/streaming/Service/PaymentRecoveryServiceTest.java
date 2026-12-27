@@ -1,6 +1,7 @@
 package com.example.streaming.Service;
 
 import com.example.streaming.Dto.PaymentResponse;
+import com.example.streaming.Dto.PaymentReviewResponse;
 import com.example.streaming.Entity.EventEntity;
 import com.example.streaming.Entity.PaymentEntity;
 import com.example.streaming.Entity.PaymentStatus;
@@ -8,6 +9,8 @@ import com.example.streaming.Entity.ReservationEntity;
 import com.example.streaming.Entity.ReservationStatus;
 import com.example.streaming.Entity.SeatEntity;
 import com.example.streaming.Entity.UserEntity;
+import com.example.streaming.Exception.PaymentNotFoundException;
+import com.example.streaming.Exception.PaymentReviewConflictException;
 import com.example.streaming.Exception.SeatUnavailableException;
 import com.example.streaming.Repository.EventRepository;
 import com.example.streaming.Repository.PaymentRepository;
@@ -16,6 +19,7 @@ import com.example.streaming.Repository.SeatRepository;
 import com.example.streaming.Repository.UserRepository;
 import com.example.streaming.Service.PaymentGateway.InquiryStatus;
 import com.example.streaming.Service.PaymentRecoveryService.Result;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +31,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
@@ -50,6 +55,10 @@ class PaymentRecoveryServiceTest {
 
     @Autowired
     PaymentRecoveryService recoveryService;
+    @Autowired
+    PaymentReviewService reviewService;
+    @Autowired
+    MeterRegistry meterRegistry;
     @Autowired
     PaymentService paymentService;
     @Autowired
@@ -316,7 +325,78 @@ class PaymentRecoveryServiceTest {
                 .isEqualTo(PaymentStatus.CANCELED);
     }
 
+    // ---------- 관리자 재처리 ----------
+
+    @Test
+    @DisplayName("NEEDS_REVIEW 결제만 목록에 나오고, 복구 작업이 돌면 지표에도 건수가 반영된다")
+    void needsReviewIsVisible() {
+        PaymentEntity review = saveNeedsReview(saveRefundPending("order-visible"));
+        saveProcessing("order-hidden");
+
+        assertThat(reviewService.findNeedsReview(0, 20).content())
+                .extracting(PaymentReviewResponse::paymentId)
+                .containsExactly(review.getId());
+
+        recoveryService.recoverDue(LocalDateTime.now());
+        assertThat(meterRegistry.get("payment.needs.review").gauge().value()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("환불에 실패했던 결제를 재처리하면 결제사 취소까지 끝나고 FAILED가 된다")
+    void retryRefund() {
+        PaymentEntity review = saveNeedsReview(saveRefundPending("order-retry-refund"));
+
+        PaymentReviewResponse response = reviewService.retry(review.getId(), 1L, LocalDateTime.now());
+
+        assertThat(response.status()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(fakeGateway.statusOf("order-retry-refund").status()).isEqualTo(InquiryStatus.CANCELED);
+    }
+
+    @Test
+    @DisplayName("예약 취소 환불에 실패했던 결제를 재처리하면 CANCELED가 된다")
+    void retryCancelRefund() {
+        given(redisSeatHoldService.isHeldBy(anyLong(), anyLong())).willReturn(true);
+        PaymentResponse paid = pay("key-review-cancel");
+        fakeGateway.failNextCancels(1);
+        reservationService.cancel(paid.reservationId(), user.getId());
+        PaymentEntity review = saveNeedsReview(paymentRepository.findByOrderId(paid.orderId()).orElseThrow());
+
+        PaymentReviewResponse response = reviewService.retry(review.getId(), 1L, LocalDateTime.now());
+
+        assertThat(response.status()).isEqualTo(PaymentStatus.CANCELED);
+        assertThat(fakeGateway.statusOf(paid.orderId()).status()).isEqualTo(InquiryStatus.CANCELED);
+    }
+
+    @Test
+    @DisplayName("재처리도 실패하면 처음부터 다시 재시도하도록 예약된다")
+    void retryFailsAgain() {
+        PaymentEntity review = saveNeedsReview(saveRefundPending("order-retry-fail"));
+        fakeGateway.failNextCancels(1);
+
+        PaymentReviewResponse response = reviewService.retry(review.getId(), 1L, LocalDateTime.now());
+
+        assertThat(response.status()).isEqualTo(PaymentStatus.REFUND_PENDING);
+        assertThat(reload(review).getRecoveryAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("NEEDS_REVIEW가 아니거나 없는 결제는 재처리할 수 없다")
+    void retryRejected() {
+        PaymentEntity processing = saveProcessing("order-not-review");
+
+        assertThatThrownBy(() -> reviewService.retry(processing.getId(), 1L, later))
+                .isInstanceOf(PaymentReviewConflictException.class);
+        assertThatThrownBy(() -> reviewService.retry(-1L, 1L, later))
+                .isInstanceOf(PaymentNotFoundException.class);
+        assertThat(reload(processing).getStatus()).isEqualTo(PaymentStatus.PROCESSING);
+    }
+
     // ---------- 준비 ----------
+
+    private PaymentEntity saveNeedsReview(PaymentEntity payment) {
+        payment.scheduleRecoveryRetry(LocalDateTime.now(), 1, Duration.ofMinutes(1));
+        return paymentRepository.save(payment);
+    }
 
     private PaymentResponse pay(String paymentKey) {
         PaymentResponse order = paymentService.prepare(seat.getEvent().getId(), seat.getId(), user.getId());

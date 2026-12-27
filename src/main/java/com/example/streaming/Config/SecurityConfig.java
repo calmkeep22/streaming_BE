@@ -63,6 +63,7 @@ public class SecurityConfig {
                         // MediaMTX presents its client's scoped media token or machine credential in the body.
                         .requestMatchers(HttpMethod.POST, "/internal/media/auth").permitAll()
                         .requestMatchers(HttpMethod.POST, "/events").hasRole("ADMIN")
+                        .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2->
                         oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))

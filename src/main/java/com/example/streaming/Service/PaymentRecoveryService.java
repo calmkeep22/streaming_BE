@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 /**
@@ -52,6 +53,9 @@ public class PaymentRecoveryService {
     private final Duration baseBackoff;
     private final int batchSize;
 
+    // 지표를 수집할 때마다 DB를 조회하지 않도록, 복구 작업이 돌 때 세어 둔 값을 내보낸다
+    private final AtomicLong needsReviewCount;
+
     public PaymentRecoveryService(
             PaymentRepository paymentRepository,
             PaymentGateway paymentGateway,
@@ -71,6 +75,7 @@ public class PaymentRecoveryService {
         this.maxAttempts = maxAttempts;
         this.baseBackoff = baseBackoff;
         this.batchSize = batchSize;
+        this.needsReviewCount = meterRegistry.gauge("payment.needs.review", new AtomicLong());
     }
 
     public enum Result {
@@ -107,6 +112,7 @@ public class PaymentRecoveryService {
                 log.error("결제 복구 중 예상하지 못한 오류 paymentId={}", id, e);
             }
         }
+        needsReviewCount.set(paymentRepository.countByStatus(PaymentStatus.NEEDS_REVIEW));
         return ids.size();
     }
 
