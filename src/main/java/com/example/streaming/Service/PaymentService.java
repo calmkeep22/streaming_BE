@@ -69,6 +69,11 @@ public class PaymentService {
         return PaymentResponse.from(payment);
     }
 
+    // 결제사 승인을 요청했지만 결과가 아직 정해지지 않은 결제가 있는지
+    public boolean isPaymentInProgress(Long seatId, Long userId) {
+        return paymentRepository.existsBySeat_IdAndUser_IdAndStatus(seatId, userId, PaymentStatus.PROCESSING);
+    }
+
     /**
      * 1단계: 주문 생성.
      * 주문번호와 금액을 서버가 정해서 돌려주고, 클라이언트는 이 값으로 결제창을 띄운다.

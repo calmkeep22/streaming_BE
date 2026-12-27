@@ -7,6 +7,7 @@ import com.example.streaming.Dto.HoldResponse;
 import com.example.streaming.Dto.SeatResponse;
 import com.example.streaming.Entity.SeatStatus;
 import com.example.streaming.Entity.SeatGrade;
+import com.example.streaming.Exception.SeatUnavailableException;
 import com.example.streaming.Service.CustomUserDetailService;
 import com.example.streaming.Service.EventService;
 import com.example.streaming.Service.ReservationService;
@@ -35,8 +36,11 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -198,6 +202,35 @@ class EventControllerTest {
                 .andExpect(jsonPath("$.userId").value(7))
                 .andExpect(jsonPath("$.status").value("HELD"))
                 .andExpect(jsonPath("$.remainingSeconds").value(300));
+    }
+
+    @Test
+    @DisplayName("선점을 해제하면 204를 반환한다")
+    void releaseHold() throws Exception {
+        mockMvc.perform(delete("/events/{eventId}/seats/{seatId}/holds", 1L, 100L)
+                        .with(jwt().jwt(token -> token.subject("7"))))
+                .andExpect(status().isNoContent());
+
+        verify(reservationService).releaseSeat(1L, 100L, 7L);
+    }
+
+    @Test
+    @DisplayName("결제 승인 중에 선점을 해제하면 409를 반환한다")
+    void releaseHold_paymentInProgress() throws Exception {
+        willThrow(new SeatUnavailableException("결제가 진행 중이라 선점을 해제할 수 없습니다."))
+                .given(reservationService).releaseSeat(1L, 100L, 7L);
+
+        mockMvc.perform(delete("/events/{eventId}/seats/{seatId}/holds", 1L, 100L)
+                        .with(jwt().jwt(token -> token.subject("7"))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    @DisplayName("토큰 없이 선점을 해제하면 401을 반환한다")
+    void releaseHold_withoutToken() throws Exception {
+        mockMvc.perform(delete("/events/{eventId}/seats/{seatId}/holds", 1L, 100L))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(reservationService);
     }
 
 }

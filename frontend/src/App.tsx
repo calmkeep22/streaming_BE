@@ -1,6 +1,6 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { api, ApiError } from "./api";
-import { clearToken, loadToken, saveToken, tokenRole } from "./session";
+import { clearToken, loadToken, savePendingHold, saveToken, takePendingHold, tokenRole } from "./session";
 import type { EventSummary, PlaybackTicket, Reservation, Seat, SeatGrade } from "./types";
 import { WhepPlayer } from "./WhepPlayer";
 
@@ -42,6 +42,12 @@ async function loadTossPayments(): Promise<NonNullable<Window["TossPayments"]>> 
   });
   if (!window.TossPayments) throw new Error("결제창 초기화에 실패했습니다.");
   return window.TossPayments;
+}
+
+// 결제하지 않은 좌석을 바로 푼다. 실패해도 서버의 선점 만료 시간이 지나면 풀리므로 오류를 띄우지 않는다.
+async function releasePendingHold(token: string): Promise<void> {
+  const hold = takePendingHold();
+  if (hold) await api.releaseHold(hold.eventId, hold.seatId, token).catch(() => undefined);
 }
 
 export function App() {
@@ -105,16 +111,25 @@ export function App() {
     const orderId = params.get("orderId");
     const amount = Number(params.get("amount"));
     const failure = params.get("message");
-    if (failure) setMessage(failure);
+    if (failure) {
+      setMessage(failure);
+      if (token) void releasePendingHold(token);
+    }
     if (!paymentKey || !orderId || !amount || !token) return;
     setBusy(true);
     api.confirmPayment(orderId, paymentKey, amount, token)
-      .then(() => loadReservations(token))
+      .then(() => {
+        takePendingHold();
+        return loadReservations(token);
+      })
       .then(() => {
         setPage("tickets");
         showToast("결제와 예약이 완료되었습니다.");
       })
-      .catch(handleError)
+      .catch((error) => {
+        void releasePendingHold(token);
+        handleError(error);
+      })
       .finally(() => {
         setBusy(false);
         window.history.replaceState(null, "", window.location.pathname);
@@ -148,8 +163,10 @@ export function App() {
     setMessage(null);
     try {
       await api.hold(selectedEvent.id, selectedSeat.id, token);
+      savePendingHold({ eventId: selectedEvent.id, seatId: selectedSeat.id });
       if (selectedSeat.price === 0) {
         await api.reserveFree(selectedEvent.id, selectedSeat.id, token);
+        takePendingHold();
         await loadReservations(token);
         setPage("tickets");
         showToast("무료 좌석 예약이 완료되었습니다.");
@@ -159,6 +176,7 @@ export function App() {
       const order = await api.preparePayment(selectedEvent.id, selectedSeat.id, token);
       if ((import.meta.env.VITE_PAYMENT_MODE ?? "fake") === "fake") {
         await api.confirmPayment(order.orderId, `frontend-${crypto.randomUUID()}`, order.amount, token);
+        takePendingHold();
         await loadReservations(token);
         setPage("tickets");
         showToast("테스트 결제와 예약이 완료되었습니다.");
@@ -179,6 +197,7 @@ export function App() {
         failUrl: returnUrl,
       });
     } catch (error) {
+      await releasePendingHold(token);
       handleError(error);
     } finally {
       setBusy(false);

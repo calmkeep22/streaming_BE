@@ -23,6 +23,8 @@ public interface PaymentRepository extends JpaRepository<PaymentEntity, Long> {
 
     boolean existsByOrderId(String orderId);
 
+    boolean existsBySeat_IdAndUser_IdAndStatus(Long seatId, Long userId, PaymentStatus status);
+
     Optional<PaymentEntity> findByReservation_IdAndUser_IdAndSeat_IdAndStatus(
             Long reservationId, Long userId, Long seatId, PaymentStatus status);
 

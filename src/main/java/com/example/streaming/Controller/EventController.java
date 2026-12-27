@@ -79,4 +79,16 @@ public class EventController {
                 .body(response);
     }
 
+    // 선점 해제. 본인 선점이 없어도(만료, 이미 해제) 결과는 같으므로 204
+    @DeleteMapping("/{eventId}/seats/{seatId}/holds")
+    public ResponseEntity<Void> releaseHold(
+            @PathVariable Long eventId,
+            @PathVariable Long seatId,
+            @AuthenticationPrincipal Jwt jwt
+    ) {
+        Long userId = Long.valueOf(Objects.requireNonNull(jwt.getSubject()));
+        reservationService.releaseSeat(eventId, seatId, userId);
+        return ResponseEntity.noContent().build();
+    }
+
 }
