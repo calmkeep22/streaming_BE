@@ -95,11 +95,12 @@ services:
         sentinel monitor streaming-master 172.29.0.10 6379 2
         sentinel auth-pass streaming-master $${REDIS_PASSWORD}
         sentinel down-after-milliseconds streaming-master 3000
-        sentinel failover-timeout streaming-master 10000
+        sentinel failover-timeout streaming-master 5000
         sentinel parallel-syncs streaming-master 1
         requirepass $${REDIS_SENTINEL_PASSWORD}
         EOF
         fi
+        sed -i 's/^\(sentinel failover-timeout streaming-master\) .*/\1 5000/' /data/sentinel.conf
         exec redis-server /data/sentinel.conf --sentinel
     ports:
       - "26379:26379"
@@ -131,11 +132,12 @@ services:
         sentinel monitor streaming-master 172.29.0.10 6379 2
         sentinel auth-pass streaming-master $${REDIS_PASSWORD}
         sentinel down-after-milliseconds streaming-master 3000
-        sentinel failover-timeout streaming-master 10000
+        sentinel failover-timeout streaming-master 5000
         sentinel parallel-syncs streaming-master 1
         requirepass $${REDIS_SENTINEL_PASSWORD}
         EOF
         fi
+        sed -i 's/^\(sentinel failover-timeout streaming-master\) .*/\1 5000/' /data/sentinel.conf
         exec redis-server /data/sentinel.conf --sentinel
     ports:
       - "26380:26379"
@@ -167,11 +169,12 @@ services:
         sentinel monitor streaming-master 172.29.0.10 6379 2
         sentinel auth-pass streaming-master $${REDIS_PASSWORD}
         sentinel down-after-milliseconds streaming-master 3000
-        sentinel failover-timeout streaming-master 10000
+        sentinel failover-timeout streaming-master 5000
         sentinel parallel-syncs streaming-master 1
         requirepass $${REDIS_SENTINEL_PASSWORD}
         EOF
         fi
+        sed -i 's/^\(sentinel failover-timeout streaming-master\) .*/\1 5000/' /data/sentinel.conf
         exec redis-server /data/sentinel.conf --sentinel
     ports:
       - "26381:26379"
