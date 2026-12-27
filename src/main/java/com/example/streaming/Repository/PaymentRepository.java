@@ -2,6 +2,7 @@ package com.example.streaming.Repository;
 
 import com.example.streaming.Entity.PaymentEntity;
 import com.example.streaming.Entity.PaymentStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -28,6 +29,11 @@ public interface PaymentRepository extends JpaRepository<PaymentEntity, Long> {
 
     // 예약에 연결된 결제 중 아직 환불이 끝나지 않은 것 (예약 취소 시 환불 대상)
     Optional<PaymentEntity> findByReservation_IdAndStatusIn(Long reservationId, Collection<PaymentStatus> statuses);
+
+    @EntityGraph(attributePaths = {"user", "seat", "reservation"})
+    Page<PaymentEntity> findAllByStatus(PaymentStatus status, Pageable pageable);
+
+    long countByStatus(PaymentStatus status);
 
     /**
      * 복구 대상 결제 id.

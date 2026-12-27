@@ -49,6 +49,16 @@ groups:
           summary: HTTP 503 비율 1% 초과
           description: 최근 5분 요청의 503 비율이 2분 이상 1%를 넘었습니다.
 
+      # 자동 복구를 포기한 결제. 환불이 안 끝났을 수 있어 관리자가 /admin/payments/needs-review에서 확인해야 한다
+      - alert: PaymentNeedsReview
+        expr: max(payment_needs_review) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: 수동 확인이 필요한 결제 발생
+          description: 자동 복구에 실패한 결제가 {{ $value }}건 있습니다.
+
       - alert: DatabaseConnectionWaiters
         expr: hikaricp_connections_pending > 0
         for: 2m

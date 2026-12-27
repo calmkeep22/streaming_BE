@@ -269,4 +269,25 @@ public class PaymentEntity {
         }
         nextRecoveryAt = now.plus(baseBackoff.multipliedBy(1L << (recoveryAttempts - 1)));
     }
+
+    /**
+     * 관리자가 NEEDS_REVIEW 결제를 다시 복구 대상으로 돌린다. 원래 상태는 남아 있는 기록으로 알 수 있다.
+     * - 예약이 연결됨: 결제에 성공한 뒤 예약을 취소했다 → CANCEL_PENDING
+     * - 결제사 키만 있음: 승인됐지만 예약을 못 만들었다 → REFUND_PENDING
+     * - 둘 다 없음: 승인 결과를 모른다 → PROCESSING (결제사에 조회부터 한다)
+     */
+    public void restartRecovery() {
+        if (status != PaymentStatus.NEEDS_REVIEW) {
+            throw new IllegalStateException("수동 확인이 필요한 상태의 결제가 아닙니다.");
+        }
+        if (reservation != null) {
+            status = PaymentStatus.CANCEL_PENDING;
+        } else if (providerPaymentKey != null) {
+            status = PaymentStatus.REFUND_PENDING;
+        } else {
+            status = PaymentStatus.PROCESSING;
+        }
+        recoveryAttempts = 0;
+        nextRecoveryAt = null;
+    }
 }
