@@ -41,7 +41,10 @@ jobs:
         run: |
           npm ci
           npm run build
-      - run: node --test loadtest/test/config.test.mjs loadtest/test/metrics.test.mjs loadtest/test/suite.test.mjs
+      - run: node --test loadtest/test/*.test.mjs
+      - name: Validate Sentinel event parsing
+        shell: pwsh
+        run: ./loadtest/test/sentinel-events.test.ps1
       - name: Verify deployment scripts and Compose files
         run: |
           for script in deploy/scripts/*.sh deploy/backend/*.sh; do bash -n "$script"; done
