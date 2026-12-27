@@ -16,9 +16,6 @@ import com.example.streaming.Repository.EventRepository;
 import com.example.streaming.Repository.ReservationRepository;
 import com.example.streaming.Repository.SeatRepository;
 
-import io.micrometer.core.instrument.MeterRegistry;
-import io.micrometer.core.instrument.Timer;
-
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.data.domain.Page;
@@ -43,51 +40,16 @@ public class EventService {
     private final ReservationRepository reservationRepository;
     private final RedisSeatHoldService redisSeatHoldService;
 
-    // getSeat 내부 측정용 Timer
-    private final Timer seatQueryTimer;
-    private final Timer redisTimer;
-    private final Timer reservationQueryTimer;
-    private final Timer mappingTimer;
-
     public EventService(
             EventRepository eventRepository,
             SeatRepository seatRepository,
             ReservationRepository reservationRepository,
-            RedisSeatHoldService redisSeatHoldService,
-            MeterRegistry meterRegistry
+            RedisSeatHoldService redisSeatHoldService
     ) {
         this.eventRepository = eventRepository;
         this.seatRepository = seatRepository;
         this.reservationRepository = reservationRepository;
         this.redisSeatHoldService = redisSeatHoldService;
-
-        this.seatQueryTimer =
-                Timer.builder("experiment.getseat.seat.query")
-                        .description("Seat findById duration")
-                        .publishPercentiles(0.5, 0.95, 0.99)
-                        .publishPercentileHistogram()
-                        .register(meterRegistry);
-
-        this.redisTimer =
-                Timer.builder("experiment.getseat.redis")
-                        .description("Redis seat holder lookup duration")
-                        .publishPercentiles(0.5, 0.95, 0.99)
-                        .publishPercentileHistogram()
-                        .register(meterRegistry);
-
-        this.reservationQueryTimer =
-                Timer.builder("experiment.getseat.reservation.query")
-                        .description("Reservation exists query duration")
-                        .publishPercentiles(0.5, 0.95, 0.99)
-                        .publishPercentileHistogram()
-                        .register(meterRegistry);
-
-        this.mappingTimer =
-                Timer.builder("experiment.getseat.mapping")
-                        .description("SeatResponse mapping duration")
-                        .publishPercentiles(0.5, 0.95, 0.99)
-                        .publishPercentileHistogram()
-                        .register(meterRegistry);
     }
 
     @Transactional
@@ -220,51 +182,18 @@ public class EventService {
     }
 
     public SeatResponse getSeat(Long seatId) {
-
-        // 1. MySQL: Seat 조회
-        SeatEntity seat = seatQueryTimer.record(() ->
-                seatRepository.findById(seatId)
-                        .orElseThrow(() ->
-                                new IllegalArgumentException(
-                                        "좌석이 존재하지 않습니다."
-                                )
-                        )
-        );
-
-        // 2 + 3. Redis + Reservation DB 조회
-        SeatStatus status = toSeatStatus(seatId);
-
-        // 4. DTO 변환
-        return mappingTimer.record(() ->
-                SeatResponse.from(seat, status)
-        );
+        SeatEntity seat = seatRepository.findById(seatId)
+                .orElseThrow(() -> new IllegalArgumentException("좌석이 존재하지 않습니다."));
+        return SeatResponse.from(seat, toSeatStatus(seatId));
     }
 
+    // 확정은 커밋한 뒤에 선점 키를 지우므로 Redis를 먼저 읽는다.
+    // DB를 먼저 읽으면 그사이 확정된 좌석이 잠깐 AVAILABLE로 보일 수 있다
     private SeatStatus toSeatStatus(Long seatId) {
-
-        // 2. Redis 조회
-        String holder = redisTimer.record(() ->
-                redisSeatHoldService.getHolder(seatId)
-        );
-
-        // 3. MySQL: 확정 예약 존재 여부 조회
-        boolean reserved =
-                reservationQueryTimer.record(() ->
-                        reservationRepository
-                                .existsBySeat_IdAndStatus(
-                                        seatId,
-                                        ReservationStatus.RESERVED
-                                )
-                );
-
-        if (reserved) {
+        String holder = redisSeatHoldService.getHolder(seatId);
+        if (reservationRepository.existsBySeat_IdAndStatus(seatId, ReservationStatus.RESERVED)) {
             return SeatStatus.RESERVED;
         }
-
-        if (holder != null) {
-            return SeatStatus.HELD;
-        }
-
-        return SeatStatus.AVAILABLE;
+        return holder != null ? SeatStatus.HELD : SeatStatus.AVAILABLE;
     }
 }

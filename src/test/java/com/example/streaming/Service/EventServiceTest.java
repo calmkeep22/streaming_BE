@@ -10,7 +10,6 @@ import com.example.streaming.Entity.SeatStatus;
 import com.example.streaming.Repository.EventRepository;
 import com.example.streaming.Repository.ReservationRepository;
 import com.example.streaming.Repository.SeatRepository;
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -47,8 +46,7 @@ class EventServiceTest {
 
     @BeforeEach
     void setUp() {
-        eventService = new EventService(eventRepository, seatRepository, reservationRepository, redisSeatHoldService,
-                new SimpleMeterRegistry());
+        eventService = new EventService(eventRepository, seatRepository, reservationRepository, redisSeatHoldService);
 
         EventEntity event = new EventEntity("콘서트", LocalDateTime.now().plusDays(7));
         SeatEntity seat = new SeatEntity(event, 10);
